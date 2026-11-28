@@ -1,4 +1,3 @@
-
 name: Build KOPERASI SMAILE APK
 
 on:
@@ -27,31 +26,58 @@ jobs:
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
 
-      - name: Extract Android project ZIP
+      - name: Find and extract project ZIP
         run: |
-          unzip -o KOPERASI_GITHUB_UPLOAD.zip
-          ls -la KoperasiSmaileAndroid
+          ZIP=$(find . -maxdepth 2 -type f -iname '*KOPERASI*.zip' | head -n 1)
 
-      - name: Check Android project files
+          if [ -z "$ZIP" ]; then
+            echo "ZIP proyek KOPERASI tidak ditemukan!"
+            echo "File repository yang tersedia:"
+            find . -maxdepth 2 -type f
+            exit 1
+          fi
+
+          echo "ZIP ditemukan: $ZIP"
+          mkdir -p extracted
+          unzip -o "$ZIP" -d extracted
+
+          echo "Isi hasil ekstrak:"
+          find extracted -maxdepth 4 -type f
+
+      - name: Locate Android project
         run: |
-          test -f KoperasiSmaileAndroid/settings.gradle
-          test -f KoperasiSmaileAndroid/build.gradle
-          test -f KoperasiSmaileAndroid/app/build.gradle
-          test -f KoperasiSmaileAndroid/app/src/main/AndroidManifest.xml
+          SETTINGS=$(find extracted -type f \
+            \( -name "settings.gradle" -o -name "settings.gradle.kts" \) \
+            | head -n 1)
+
+          if [ -z "$SETTINGS" ]; then
+            echo "settings.gradle tidak ditemukan!"
+            exit 1
+          fi
+
+          PROJECT_DIR=$(dirname "$SETTINGS")
+          echo "ANDROID_PROJECT=$PROJECT_DIR" >> $GITHUB_ENV
+          echo "Proyek ditemukan di: $PROJECT_DIR"
 
       - name: Build APK
-        run: gradle --project-dir KoperasiSmaileAndroid assembleDebug
+        run: |
+          gradle --project-dir "$ANDROID_PROJECT" assembleDebug
 
       - name: Verify APK
         run: |
-          test -f KoperasiSmaileAndroid/app/build/outputs/apk/debug/app-debug.apk
-          ls -lh KoperasiSmaileAndroid/app/build/outputs/apk/debug/app-debug.apk
+          find "$ANDROID_PROJECT" -type f -name "*.apk"
+          APK=$(find "$ANDROID_PROJECT" -type f -name "app-debug.apk" | head -n 1)
+          test -n "$APK"
+          echo "APK berhasil dibuat: $APK"
+          echo "APK_PATH=$APK" >> $GITHUB_ENV
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: KOPERASI-SMAILE-APK
-          path: KoperasiSmaileAndroid/app/build/outputs/apk/debug/app-debug.apk
+          path: ${{ env.APK_PATH }}
           retention-days: 30
           
