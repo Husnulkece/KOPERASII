@@ -28,14 +28,19 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Extract Android project ZIP
+        run: |
+          unzip -o KOPERASI_GITHUB_UPLOAD.zip
+          ls -la KoperasiSmaileAndroid
+
       - name: Check Android project files
         run: |
-          ls -la
-          ls -la KoperasiSmaileAndroid
           test -f KoperasiSmaileAndroid/settings.gradle
+          test -f KoperasiSmaileAndroid/build.gradle
           test -f KoperasiSmaileAndroid/app/build.gradle
+          test -f KoperasiSmaileAndroid/app/src/main/AndroidManifest.xml
 
-      - name: Build APK Debug
+      - name: Build APK
         run: gradle --project-dir KoperasiSmaileAndroid assembleDebug
 
       - name: Verify APK
@@ -43,7 +48,7 @@ jobs:
           test -f KoperasiSmaileAndroid/app/build/outputs/apk/debug/app-debug.apk
           ls -lh KoperasiSmaileAndroid/app/build/outputs/apk/debug/app-debug.apk
 
-      - name: Upload APK Artifact
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: KOPERASI-SMAILE-APK
