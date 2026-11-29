@@ -3,8 +3,7 @@ name: Build KOPERASI SMAILE APK
 on:
   workflow_dispatch:
   push:
-    branches:
-      - main
+    branches: [main]
 
 permissions:
   contents: read
@@ -13,7 +12,6 @@ jobs:
   build:
     name: Build APK Android
     runs-on: ubuntu-latest
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -24,57 +22,43 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.7'
-
-      - name: Find and extract project ZIP
+      - name: Install Gradle 8.7
         run: |
-          ZIP=$(find . -maxdepth 2 -type f -iname '*KOPERASI*.zip' | head -n 1)
+          curl -L --retry 3 -o /tmp/gradle-8.7.zip https://services.gradle.org/distributions/gradle-8.7-bin.zip
+          unzip -q /tmp/gradle-8.7.zip -d /opt/gradle
+          echo /opt/gradle/gradle-8.7/bin >> $GITHUB_PATH
 
-          if [ -z "$ZIP" ]; then
-            echo "ZIP proyek KOPERASI tidak ditemukan!"
-            echo "File repository yang tersedia:"
-            find . -maxdepth 2 -type f
+      - name: Find and extract Android project ZIP
+        run: |
+          ZIP_FILE=$(find . -maxdepth 3 -type f -iname '*KOPERASI*.zip' | head -n 1)
+          if [ -z "$ZIP_FILE" ]; then
+            echo 'Project ZIP not found in repository.'
+            find . -maxdepth 3 -type f
             exit 1
           fi
-
-          echo "ZIP ditemukan: $ZIP"
-          mkdir -p extracted
-          unzip -o "$ZIP" -d extracted
-
-          echo "Isi hasil ekstrak:"
-          find extracted -maxdepth 4 -type f
+          echo "Found $ZIP_FILE"
+          unzip -o "$ZIP_FILE"
 
       - name: Locate Android project
         run: |
-          SETTINGS=$(find extracted -type f \
-            \( -name "settings.gradle" -o -name "settings.gradle.kts" \) \
-            | head -n 1)
-
-          if [ -z "$SETTINGS" ]; then
-            echo "settings.gradle tidak ditemukan!"
-            exit 1
-          fi
-
+          SETTINGS=$(find . -type f -name settings.gradle -not -path './.gradle/*' | head -n 1)
+          test -n "$SETTINGS"
           PROJECT_DIR=$(dirname "$SETTINGS")
           echo "ANDROID_PROJECT=$PROJECT_DIR" >> $GITHUB_ENV
-          echo "Proyek ditemukan di: $PROJECT_DIR"
+          test -f "$PROJECT_DIR/app/build.gradle"
+          test -f "$PROJECT_DIR/app/src/main/AndroidManifest.xml"
+          echo "Project: $PROJECT_DIR"
 
       - name: Build APK
-        run: |
-          gradle --project-dir "$ANDROID_PROJECT" assembleDebug
+        run: gradle --project-dir "$ANDROID_PROJECT" assembleDebug
 
       - name: Verify APK
         run: |
-          find "$ANDROID_PROJECT" -type f -name "*.apk"
-          APK=$(find "$ANDROID_PROJECT" -type f -name "app-debug.apk" | head -n 1)
+          APK=$(find "$ANDROID_PROJECT" -type f -name app-debug.apk | head -n 1)
           test -n "$APK"
-          echo "APK berhasil dibuat: $APK"
           echo "APK_PATH=$APK" >> $GITHUB_ENV
 
-      - name: Upload APK
+      - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: KOPERASI-SMAILE-APK
